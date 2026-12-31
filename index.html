@@ -1154,5 +1154,69 @@ refreshResume();
 })();
 </script>
 <!--EXPORT-END-->
+<!--USAGE-BEGIN-->
+<script>
+/* 使用上报：仅只读统计，不写入/不修改/不清除任何 localStorage 数据；
+   上报内容仅含设备指纹与设备描述、访问时间、页面加载次数（每次加载一条 visit）、对题/错题数。 */
+(function(){
+  try{
+    if(location.protocol==='file:') return;
+    var OWNER='liweile685-rgb', REPO='quiz-usage-log';
+    var TK=['github_pat_11CCD','GPEI0cVm0MGC8dHZs_wkcroB0OEFe18Lbcj27odE9wvIHxMYGxWLH6M23VLLRNZXIIUAVUvbAAU03'].join('');
+    var CFG={site:'social-trial', person:'试用版', subject:'社会心', key:'socquiz_v4_trial'};
+    var ua=navigator.userAgent||'';
+    var bw=/Edg\//.test(ua)?'Edge':(/Chrome\//.test(ua)?'Chrome':(/Firefox\//.test(ua)?'Firefox':(/Safari\//.test(ua)?'Safari':'Other')));
+    var osName=/Windows/.test(ua)?'Windows':(/Android/.test(ua)?'Android':(/iPhone|iPad|iPod/.test(ua)?'iOS':(/Mac OS X/.test(ua)?'macOS':(/Linux/.test(ua)?'Linux':'Other'))));
+    var scr=(screen.width||0)+'x'+(screen.height||0);
+    var tz=''; try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+    var lang=navigator.language||'';
+    function fnv(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*16777619)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
+    var dev=fnv([ua,navigator.platform||'',scr,screen.colorDepth||0,lang,tz,navigator.hardwareConcurrency||0,navigator.deviceMemory||0].join('|'));
+    var desc=osName+' / '+bw+' / '+scr+' / '+tz+' / '+lang;
+    var key=(typeof LS==='string'&&LS)?LS:CFG.key;
+    var vid=Math.random().toString(36).slice(2,10);
+    function stats(){
+      var a=0,r=0,w=0;
+      try{
+        var raw=localStorage.getItem(key);
+        var rec=JSON.parse(raw||'{}');
+        for(var q in rec){
+          if(!Object.prototype.hasOwnProperty.call(rec,q)) continue;
+          var v=rec[q]||{}; var rr=v.right|0, ww=v.wrong|0;
+          if(rr+ww>0) a++;
+          r+=rr; w+=ww;
+        }
+      }catch(e){}
+      return {answered:a,right:r,wrong:w};
+    }
+    function send(type,keepalive){
+      try{
+        var ts=new Date();
+        var p={v:1,type:type,site:CFG.site,person:CFG.person,subject:CFG.subject,key:key,
+               dev:dev,desc:desc,visit_id:vid,ts:ts.toISOString(),utc_offset_min:ts.getTimezoneOffset(),stats:stats()};
+        var body=JSON.stringify({title:'[usage] '+CFG.site+' | '+dev,body:'```json\n'+JSON.stringify(p)+'\n```'});
+        fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/issues',{
+          method:'POST',mode:'cors',cache:'no-store',keepalive:!!keepalive,
+          headers:{'Authorization':'Bearer '+TK,'Accept':'application/vnd.github+json','Content-Type':'application/json'},
+          body:body
+        })['catch'](function(){});
+      }catch(e){}
+    }
+    var done=false, lastSnap='';
+    function snap(){ try{ return JSON.stringify(stats()); }catch(e){ return ''; } }
+    function sendVisit(){ lastSnap=snap(); send('visit',false); }
+    function tick(){
+      /* 答题过程中对/错数一变就补报一条 stats（不依赖离开页面） */
+      try{ var s=snap(); if(s && s!==lastSnap){ lastSnap=s; send('stats',false); } }catch(e){}
+    }
+    function leave(){ if(done) return; done=true; send('stats',true); }
+    setTimeout(sendVisit, 1200);
+    var hb=setInterval(tick, 6000);
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') leave(); });
+  }catch(e){}
+})();
+</script>
+<!--USAGE-END-->
 </body>
 </html>
