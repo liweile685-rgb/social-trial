@@ -199,6 +199,9 @@ body{padding-bottom:46px}
 .zitem .zback:hover{border-color:var(--blue)}
 .erritem .zh{cursor:pointer;color:#b02a2a;font-weight:700;padding:0 6px;font-size:13px;line-height:1;user-select:none;white-space:nowrap}
 .erritem .zh:hover{text-decoration:underline}
+.zhanbtn.confirming{background:#b02a2a;color:#fff;border-color:#b02a2a}
+.erritem .zh.confirming{color:#fff;background:#b02a2a;border-radius:6px;padding:2px 6px}
+.zitem .zback.confirming{background:#b02a2a;color:#fff;border-color:#b02a2a}
 @media (max-width:640px){.zitem{flex-wrap:wrap}.zitem .zstem{flex:1 1 100%;order:5}}
 </style>
 </head>
@@ -243,7 +246,7 @@ body{padding-bottom:46px}
       <button class="btn ghost" id="quizNextBtn" style="display:none" onclick="nextQ()">下一题</button>
       <button class="btn ghost" id="quizSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
       <button class="btn ghost" id="quizExitBtn" onclick="discardExit()">不保存直接退出</button>
-      <button class="zhanbtn" id="quizZhanBtn" title="斩掉该题：不再出现在题库和错题库" onclick="chopCurrent()">斩题</button>
+      <button class="zhanbtn" id="quizZhanBtn" title="点一次变为「确认斩题」，再点一次才斩掉该题" onclick="zhanBtnClick(this)">斩题</button>
       <div class="expl" id="quizExpl" style="display:none"></div>
       <div class="knsrc" id="quizSrc" style="display:none"></div>
     </div>
@@ -306,7 +309,7 @@ body{padding-bottom:46px}
       <button class="btn ghost" id="errNextBtn" style="display:none" onclick="nextQ()">下一题</button>
       <button class="btn ghost" id="errSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
       <button class="btn ghost" id="errExitBtn" onclick="discardExit()">不保存直接退出</button>
-      <button class="zhanbtn" id="errZhanBtn" title="斩掉该题：不再出现在题库和错题库" onclick="chopCurrent()">斩题</button>
+      <button class="zhanbtn" id="errZhanBtn" title="点一次变为「确认斩题」，再点一次才斩掉该题" onclick="zhanBtnClick(this)">斩题</button>
       <div class="expl" id="errExpl" style="display:none"></div>
       <div class="knsrc" id="errSrc" style="display:none"></div>
     </div>
@@ -398,19 +401,30 @@ function chopQ(qid){
   saveZhan(); refreshStats(); refreshErrStats(); refreshErrList();
   return true;
 }
-function chopQFromList(qid){
-  if(!confirm('确定斩掉这道题吗？斩掉后它不再出现在题库和错题库中。')) return;
-  chopQ(qid);
+/* 原地两步确认（不用浏览器弹窗）：第一次点击 → 原按钮/标签原位变「确认斩题」，2.5 秒内再点一次才执行，超时自动还原 */
+function askInline(el, confirmText, fn){
+  if(!el){ fn(); return; }
+  if(el.__arm && Date.now() - el.__armT < 3000){
+    clearTimeout(el.__arm); el.__arm = null; el.__armT = 0;
+    el.textContent = el.__armOrig; el.classList.remove('confirming');
+    fn(); return;
+  }
+  if(el.__arm){ clearTimeout(el.__arm); el.textContent = el.__armOrig; el.classList.remove('confirming'); }
+  el.__armOrig = el.textContent; el.__armT = Date.now();
+  el.textContent = confirmText; el.classList.add('confirming');
+  el.__arm = setTimeout(()=>{ el.__arm = null; el.__armT = 0; el.textContent = el.__armOrig; el.classList.remove('confirming'); }, 2500);
 }
-function restoreQ(qid){
-  if(!confirm('确定把这道题放回题库吗？')) return;
-  zhanList = zhanList.filter(z => z.qid !== qid);
-  saveZhan(); renderZhanList(); refreshStats(); refreshErrStats(); refreshErrList();
+function zhanBtnClick(btn){ askInline(btn, '确认斩题', chopCurrent); }
+function chopQFromList(qid, el){ askInline(el, '确认斩题', ()=>{ chopQ(qid); }); }
+function restoreQ(qid, el){
+  askInline(el, '确认放回', ()=>{
+    zhanList = zhanList.filter(z => z.qid !== qid);
+    saveZhan(); renderZhanList(); refreshStats(); refreshErrStats(); refreshErrList();
+  });
 }
 function chopCurrent(){
   if(!cur) return;
   const qid = cur.qid, p = curPrefix, idx = qi;
-  if(!confirm('确定斩掉这道题吗？斩掉后它不再出现在题库和错题库中。')) return;
   chopQ(qid);
   queue = queue.filter(q => q.qid !== qid);
   if(!queue.length || idx >= queue.length){
@@ -433,7 +447,7 @@ function renderZhanList(){
   const rows = zhanList.map((z,i) => ({z, i})).filter(x => QUESTIONS.some(q => q.qid === x.z.qid));
   // 唯一排序：最近斩掉的排最上面（时间相同时后加入的在前）
   rows.sort((a,b) => (b.z.ts - a.z.ts) || (b.i - a.i));
-  info.textContent = '已斩 ' + rows.length + ' 题（最近斩掉的排在最上面）；每道题带章节标记，点「放回」可让它重新回到题库。';
+  info.textContent = '已斩 ' + rows.length + ' 题（最近斩掉的排在最上面）；每道题带章节标记，点「放回」再点「确认放回」即重新回到题库。';
   if(!rows.length){ box.innerHTML = '<div class="hint">暂无已斩题目：在刷题或错题重练的答题页点「斩题」，或在错题清单里点「斩」即可。</div>'; return; }
   let html = '';
   rows.forEach(({z}) => {
@@ -445,7 +459,7 @@ function renderZhanList(){
       + '<span class="ztp">'+tp+'</span>'
       + '<span class="zstem">'+escH(q.stem)+'</span>'
       + '<span class="zts">'+fmtZhanTime(z.ts)+'</span>'
-      + '<span class="zback" onclick="restoreQ(\''+q.qid+'\')">放回</span></div>';
+      + '<span class="zback" onclick="restoreQ(\''+q.qid+'\', this)">放回</span></div>';
   });
   box.innerHTML = html;
 }
@@ -772,7 +786,7 @@ function refreshErrList(){
     const stem = q.stem.length > 40 ? q.stem.slice(0,40) + '…' : q.stem;
     html += '<div class="erritem"><span class="tp">'+tp+'</span>'
       + '<span class="q" title="'+escH(kn?kn.text:'')+'">'+escH(stem)+(badge?' '+badge:'')+'</span>'
-      + '<span class="zh" title="斩题：不再出现在题库和错题库" onclick="chopQFromList(\''+q.qid+'\')">斩</span>'
+      + '<span class="zh" title="斩题：不再出现在题库和错题库" onclick="chopQFromList(\''+q.qid+'\', this)">斩</span>'
       + '<span class="rm" title="移除该错题" onclick="removeErr(\''+q.qid+'\')">×</span></div>';
   });
   box.innerHTML = html;
