@@ -183,6 +183,23 @@ body{padding-bottom:46px}
 .tm-track{display:inline-flex;white-space:nowrap;animation:tmScroll 26s linear infinite}
 .tm-track span{font-family:"SimHei","Heiti SC","STHeiti","Microsoft YaHei",sans-serif;font-weight:700;color:#000;font-size:15px;padding-right:90px}
 @keyframes tmScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ===== 斩题功能 ===== */
+.zhan-link{color:var(--blue);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.zhan-link:hover{color:#1a4fc4}
+.zhanbtn{background:#fff;color:#b02a2a;border:1px solid #e7b9b9;border-radius:10px;padding:10px 18px;cursor:pointer;font-size:15px;margin:14px 0 0 8px;font-weight:600}
+.zhanbtn:hover{background:#fdf3f3}
+.zlist{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
+.zitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.zitem .zch{flex:0 0 auto;background:#eef3ff;color:#24457f;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.zitem .ztp{flex:0 0 auto;color:var(--sub);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.zitem .zstem{flex:1;line-height:1.55;font-size:14px;word-break:break-word}
+.zitem .zts{flex:0 0 auto;color:var(--sub);font-size:12px;white-space:nowrap}
+.zitem .zback{flex:0 0 auto;color:var(--blue);font-size:13px;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff;white-space:nowrap}
+.zitem .zback:hover{border-color:var(--blue)}
+.erritem .zh{cursor:pointer;color:#b02a2a;font-weight:700;padding:0 6px;font-size:13px;line-height:1;user-select:none;white-space:nowrap}
+.erritem .zh:hover{text-decoration:underline}
+@media (max-width:640px){.zitem{flex-wrap:wrap}.zitem .zstem{flex:1 1 100%;order:5}}
 </style>
 </head>
 <body>
@@ -226,6 +243,7 @@ body{padding-bottom:46px}
       <button class="btn ghost" id="quizNextBtn" style="display:none" onclick="nextQ()">下一题</button>
       <button class="btn ghost" id="quizSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
       <button class="btn ghost" id="quizExitBtn" onclick="discardExit()">不保存直接退出</button>
+      <button class="zhanbtn" id="quizZhanBtn" title="斩掉该题：不再出现在题库和错题库" onclick="chopCurrent()">斩题</button>
       <div class="expl" id="quizExpl" style="display:none"></div>
       <div class="knsrc" id="quizSrc" style="display:none"></div>
     </div>
@@ -288,6 +306,7 @@ body{padding-bottom:46px}
       <button class="btn ghost" id="errNextBtn" style="display:none" onclick="nextQ()">下一题</button>
       <button class="btn ghost" id="errSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
       <button class="btn ghost" id="errExitBtn" onclick="discardExit()">不保存直接退出</button>
+      <button class="zhanbtn" id="errZhanBtn" title="斩掉该题：不再出现在题库和错题库" onclick="chopCurrent()">斩题</button>
       <div class="expl" id="errExpl" style="display:none"></div>
       <div class="knsrc" id="errSrc" style="display:none"></div>
     </div>
@@ -319,6 +338,15 @@ body{padding-bottom:46px}
       &nbsp;|&nbsp;强匹配阈值 <input type="range" id="strong" min="0" max="0.5" step="0.01" value="0.18" oninput="document.getElementById('strongV').textContent=this.value"> <span id="strongV">0.18</span></div>
     </div>
     <div id="results"></div>
+  </div>
+  <!-- 已斩题目库页（点刷题主页题库总数后的「斩题数」进入） -->
+  <div class="view" id="view-zhan">
+    <div class="sec-title">已斩题目库（按最近添加从上到下）</div>
+    <div class="card">
+      <div class="hint" id="zhanInfo"></div>
+      <div class="zlist" id="zhanList"></div>
+      <button class="btn ghost" onclick="show('quiz')">返回刷题主页</button>
+    </div>
   </div>
   <!-- 知识点清单页 -->
   <div class="view" id="view-list">
@@ -355,6 +383,72 @@ function saveRec(){ localStorage.setItem(LS, JSON.stringify(rec)) }
 function knById(id){ return KNS.find(k=>k.id===id) }
 function knStat(id){ return rec[id] || {right:0, wrong:0, history:[]} }
 function qCh(q){ const k=knById(q.knId); return k?k.ch:0 }
+
+/* ---------- 斩题：斩掉的题不再出现在题库 / 错题库 ---------- */
+const ZHAN_KEY = LS + '_zhan';
+let zhanList = loadZhan();   // [{qid, ts}] 按斩题先后 push，最近的在末尾
+function loadZhan(){ try{ const a = JSON.parse(localStorage.getItem(ZHAN_KEY)); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+function saveZhan(){ try{ localStorage.setItem(ZHAN_KEY, JSON.stringify(zhanList)); }catch(e){} }
+function isChopped(qid){ return zhanList.some(z => z.qid === qid); }
+function availableQ(){ return QUESTIONS.filter(q => !trialLocked(qCh(q)) && !isChopped(q.qid)); }
+function chopQ(qid){
+  const q = QUESTIONS.find(x => x.qid === qid);
+  if(!q || isChopped(qid)) return false;
+  zhanList.push({qid: qid, ts: Date.now()});
+  saveZhan(); refreshStats(); refreshErrStats(); refreshErrList();
+  return true;
+}
+function chopQFromList(qid){
+  if(!confirm('确定斩掉这道题吗？斩掉后它不再出现在题库和错题库中。')) return;
+  chopQ(qid);
+}
+function restoreQ(qid){
+  if(!confirm('确定把这道题放回题库吗？')) return;
+  zhanList = zhanList.filter(z => z.qid !== qid);
+  saveZhan(); renderZhanList(); refreshStats(); refreshErrStats(); refreshErrList();
+}
+function chopCurrent(){
+  if(!cur) return;
+  const qid = cur.qid, p = curPrefix, idx = qi;
+  if(!confirm('确定斩掉这道题吗？斩掉后它不再出现在题库和错题库中。')) return;
+  chopQ(qid);
+  queue = queue.filter(q => q.qid !== qid);
+  if(!queue.length || idx >= queue.length){
+    cur = null; clearSess();
+    document.getElementById(p+'QuizCard').style.display='none';
+    document.getElementById(p+'DoneCard').style.display='block';
+    document.getElementById(p+'DoneMsg').textContent = '本轮题目已全部斩掉，本轮结束。';
+    return;
+  }
+  qi = idx;
+  showQ();
+}
+function openZhan(){ show('zhan'); renderZhanList(); }
+function fmtZhanTime(ts){
+  const d = new Date(ts), p = n => ('0'+n).slice(-2);
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+function renderZhanList(){
+  const box = document.getElementById('zhanList'), info = document.getElementById('zhanInfo');
+  const rows = zhanList.map((z,i) => ({z, i})).filter(x => QUESTIONS.some(q => q.qid === x.z.qid));
+  // 唯一排序：最近斩掉的排最上面（时间相同时后加入的在前）
+  rows.sort((a,b) => (b.z.ts - a.z.ts) || (b.i - a.i));
+  info.textContent = '已斩 ' + rows.length + ' 题（最近斩掉的排在最上面）；每道题带章节标记，点「放回」可让它重新回到题库。';
+  if(!rows.length){ box.innerHTML = '<div class="hint">暂无已斩题目：在刷题或错题重练的答题页点「斩题」，或在错题清单里点「斩」即可。</div>'; return; }
+  let html = '';
+  rows.forEach(({z}) => {
+    const q = QUESTIONS.find(x => x.qid === z.qid);
+    const ch = qCh(q);
+    const tp = q.type==='single' ? '单选' : (q.type==='judge' ? '判断' : '多选');
+    const ctitle = CHTITLES[String(ch)] || ('第'+ch+'章');
+    html += '<div class="zitem"><span class="zch">'+escH(ctitle)+'</span>'
+      + '<span class="ztp">'+tp+'</span>'
+      + '<span class="zstem">'+escH(q.stem)+'</span>'
+      + '<span class="zts">'+fmtZhanTime(z.ts)+'</span>'
+      + '<span class="zback" onclick="restoreQ(\''+q.qid+'\')">放回</span></div>';
+  });
+  box.innerHTML = html;
+}
 
 /* ---------- 掌握度（SM-2简化 + 遗忘衰减） ---------- */
 function mastery(id){
@@ -411,9 +505,10 @@ function cosine(a, b){
 
 /* ---------- 页面切换 ---------- */
 function show(v){
-  ['quiz','err','exam','chart','search','list'].forEach(x=>{
-    document.getElementById('view-'+x).classList.toggle('on', x===v);
-    document.getElementById('tab-'+x).classList.toggle('on', x===v);
+  ['quiz','err','exam','chart','search','list','zhan'].forEach(x=>{
+    const vw=document.getElementById('view-'+x), tb=document.getElementById('tab-'+x);
+    if(vw) vw.classList.toggle('on', x===v);
+    if(tb) tb.classList.toggle('on', x===v);
   });
   if(v==='chart'){ buildChartNav(); drawChart(); }
   if(v==='quiz'){ refreshStats(); refreshResume(); }
@@ -464,6 +559,7 @@ function filterQ(list, chSel, typeSel){
   if(chSel!=='all' && trialLocked(chSel.slice(2))) return [];
   let out = list.filter(q=>{
     if(trialLocked(qCh(q))) return false;
+    if(isChopped(q.qid)) return false;
     if(chSel!=='all' && qCh(q)!==+chSel.slice(2)) return false;
     if(typeSel!=='all' && q.type!==typeSel) return false;
     return true;
@@ -475,7 +571,7 @@ function filterQ(list, chSel, typeSel){
 let queue = [], qi = 0, cur = null, sel = [], curPrefix = '', answered = false;
 function refreshStats(){
   let r=0,w=0; Object.values(rec).forEach(s=>{r+=s.right; w+=s.wrong});
-  document.getElementById('stTotal').textContent = QUESTIONS.length;
+  document.getElementById('stTotal').innerHTML = availableQ().length + '/<span class="zhan-link" title="点击查看已斩题目库" onclick="openZhan()">' + zhanList.length + '</span>';
   document.getElementById('stRight').textContent = r;
   document.getElementById('stWrong').textContent = w;
 }
@@ -627,7 +723,7 @@ function resumeSession(){
   const s = loadSess();
   if(!s) return;
   const qmap = {}; QUESTIONS.forEach(q=>{ qmap[q.qid] = q; });
-  const list = s.qids.map(id=>qmap[id]).filter(Boolean).filter(q=>!trialLocked(qCh(q)));
+  const list = s.qids.map(id=>qmap[id]).filter(Boolean).filter(q=>!trialLocked(qCh(q)) && !isChopped(q.qid));
   if(!list.length){ clearSess(); return alert('上次的题目已失效，无法继续'); }
   curPrefix = s.p;
   queue = list;
@@ -654,7 +750,7 @@ const ERRM_KEY = LS + '_errrem', ERRS_KEY = LS + '_errmark';
 let errRemoved = loadMap(ERRM_KEY), errMark = loadMap(ERRS_KEY);
 function loadMap(k){ try{ return JSON.parse(localStorage.getItem(k)) || {}; }catch(e){ return {}; } }
 function saveErrMaps(){ localStorage.setItem(ERRM_KEY, JSON.stringify(errRemoved)); localStorage.setItem(ERRS_KEY, JSON.stringify(errMark)); }
-function errPool(){ return QUESTIONS.filter(q=>knStat(q.knId).wrong>0 && !errRemoved[q.qid]); }
+function errPool(){ return QUESTIONS.filter(q=>knStat(q.knId).wrong>0 && !errRemoved[q.qid] && !isChopped(q.qid)); }
 function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function removeErr(qid){ delete errMark[qid]; errRemoved[qid] = 1; saveErrMaps(); refreshErrList(); refreshErrStats(); }
 function refreshErrList(){
@@ -676,6 +772,7 @@ function refreshErrList(){
     const stem = q.stem.length > 40 ? q.stem.slice(0,40) + '…' : q.stem;
     html += '<div class="erritem"><span class="tp">'+tp+'</span>'
       + '<span class="q" title="'+escH(kn?kn.text:'')+'">'+escH(stem)+(badge?' '+badge:'')+'</span>'
+      + '<span class="zh" title="斩题：不再出现在题库和错题库" onclick="chopQFromList(\''+q.qid+'\')">斩</span>'
       + '<span class="rm" title="移除该错题" onclick="removeErr(\''+q.qid+'\')">×</span></div>';
   });
   box.innerHTML = html;
@@ -1154,69 +1251,5 @@ refreshResume();
 })();
 </script>
 <!--EXPORT-END-->
-<!--USAGE-BEGIN-->
-<script>
-/* 使用上报：仅只读统计，不写入/不修改/不清除任何 localStorage 数据；
-   上报内容仅含设备指纹与设备描述、访问时间、页面加载次数（每次加载一条 visit）、对题/错题数。 */
-(function(){
-  try{
-    if(location.protocol==='file:') return;
-    var OWNER='liweile685-rgb', REPO='quiz-usage-log';
-    var TK=['github_pat_11CCD','GPEI0cVm0MGC8dHZs_wkcroB0OEFe18Lbcj27odE9wvIHxMYGxWLH6M23VLLRNZXIIUAVUvbAAU03'].join('');
-    var CFG={site:'social-trial', person:'试用版', subject:'社会心', key:'socquiz_v4_trial'};
-    var ua=navigator.userAgent||'';
-    var bw=/Edg\//.test(ua)?'Edge':(/Chrome\//.test(ua)?'Chrome':(/Firefox\//.test(ua)?'Firefox':(/Safari\//.test(ua)?'Safari':'Other')));
-    var osName=/Windows/.test(ua)?'Windows':(/Android/.test(ua)?'Android':(/iPhone|iPad|iPod/.test(ua)?'iOS':(/Mac OS X/.test(ua)?'macOS':(/Linux/.test(ua)?'Linux':'Other'))));
-    var scr=(screen.width||0)+'x'+(screen.height||0);
-    var tz=''; try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
-    var lang=navigator.language||'';
-    function fnv(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*16777619)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
-    var dev=fnv([ua,navigator.platform||'',scr,screen.colorDepth||0,lang,tz,navigator.hardwareConcurrency||0,navigator.deviceMemory||0].join('|'));
-    var desc=osName+' / '+bw+' / '+scr+' / '+tz+' / '+lang;
-    var key=(typeof LS==='string'&&LS)?LS:CFG.key;
-    var vid=Math.random().toString(36).slice(2,10);
-    function stats(){
-      var a=0,r=0,w=0;
-      try{
-        var raw=localStorage.getItem(key);
-        var rec=JSON.parse(raw||'{}');
-        for(var q in rec){
-          if(!Object.prototype.hasOwnProperty.call(rec,q)) continue;
-          var v=rec[q]||{}; var rr=v.right|0, ww=v.wrong|0;
-          if(rr+ww>0) a++;
-          r+=rr; w+=ww;
-        }
-      }catch(e){}
-      return {answered:a,right:r,wrong:w};
-    }
-    function send(type,keepalive){
-      try{
-        var ts=new Date();
-        var p={v:1,type:type,site:CFG.site,person:CFG.person,subject:CFG.subject,key:key,
-               dev:dev,desc:desc,visit_id:vid,ts:ts.toISOString(),utc_offset_min:ts.getTimezoneOffset(),stats:stats()};
-        var body=JSON.stringify({title:'[usage] '+CFG.site+' | '+dev,body:'```json\n'+JSON.stringify(p)+'\n```'});
-        fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/issues',{
-          method:'POST',mode:'cors',cache:'no-store',keepalive:!!keepalive,
-          headers:{'Authorization':'Bearer '+TK,'Accept':'application/vnd.github+json','Content-Type':'application/json'},
-          body:body
-        })['catch'](function(){});
-      }catch(e){}
-    }
-    var done=false, lastSnap='';
-    function snap(){ try{ return JSON.stringify(stats()); }catch(e){ return ''; } }
-    function sendVisit(){ lastSnap=snap(); send('visit',false); }
-    function tick(){
-      /* 答题过程中对/错数一变就补报一条 stats（不依赖离开页面） */
-      try{ var s=snap(); if(s && s!==lastSnap){ lastSnap=s; send('stats',false); } }catch(e){}
-    }
-    function leave(){ if(done) return; done=true; send('stats',true); }
-    setTimeout(sendVisit, 1200);
-    var hb=setInterval(tick, 6000);
-    window.addEventListener('pagehide', leave);
-    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') leave(); });
-  }catch(e){}
-})();
-</script>
-<!--USAGE-END-->
 </body>
 </html>
