@@ -203,6 +203,20 @@ body{padding-bottom:46px}
 .erritem .zh.confirming{color:#fff;background:#b02a2a;border-radius:6px;padding:2px 6px}
 .zitem .zback.confirming{background:#b02a2a;color:#fff;border-color:#b02a2a}
 @media (max-width:640px){.zitem{flex-wrap:wrap}.zitem .zstem{flex:1 1 100%;order:5}}
+
+/* ===== 全题收藏 + 退出双击确认 ===== */
+#quizQuizCard,#errQuizCard{position:relative}
+.qfavstar{position:absolute;top:12px;right:12px;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:#fff;cursor:pointer;font-size:18px;line-height:1;color:#c0c4cc;display:flex;align-items:center;justify-content:center;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.qfavstar.on{color:#f0a800;border-color:#f0c94a;background:#fffbe8}
+.favlist{display:flex;flex-direction:column;gap:4px}
+.exam-favitem{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer}
+.exam-favitem:hover{border-color:var(--blue)}
+.exam-favitem .tp{flex:0 0 auto;font-size:12px;background:var(--blue);color:#fff;border-radius:6px;padding:2px 8px}
+.exam-favitem .q{flex:1;line-height:1.5}
+.exam-favitem .rm{flex:0 0 auto;color:var(--sub);font-size:18px;padding:0 6px}
+.exam-favitem .rm:hover{color:var(--red)}
+.favitem .favch{color:var(--sub);font-size:12px;margin-left:6px}
+.btn.ghost.confirming{background:#b02a2a;color:#fff;border-color:#b02a2a}
 </style>
 </head>
 <body>
@@ -212,6 +226,7 @@ body{padding-bottom:46px}
     <button id="tab-quiz" class="on" onclick="show('quiz')">基础知识刷题</button>
     <button id="tab-exam" onclick="show('exam')">应试专项</button>
     <button id="tab-err" onclick="show('err')">错题专练</button>
+    <button id="tab-fav" onclick="show('fav')">题目收藏</button>
     <button id="tab-chart" onclick="show('chart')">熟练度图表</button>
     <button id="tab-search" onclick="show('search')">语义检索</button>
     <button id="tab-list" onclick="show('list')">知识点清单</button>
@@ -237,6 +252,7 @@ body{padding-bottom:46px}
       <p class="hint" style="margin-top:10px">先选章节范围，再选题型，两个维度组合成你的练习队列。</p>
     </div>
     <div class="card" id="quizQuizCard" style="display:none">
+      <button class="qfavstar" id="quizFavBtn" title="点亮 / 取消收藏该题" onclick="toggleQFav(this)">☆</button>
       <div class="qtype" id="quizType"></div>
       <div class="qpath" id="quizPath"></div>
       <div class="stem" id="quizStem"></div>
@@ -244,8 +260,7 @@ body{padding-bottom:46px}
       <div class="qnav"><button class="btn ghost" onclick="navPrev('quiz')">◀ 上一题</button><span class="qjumplab">跳转第 <input type="number" id="quizJumpInput" min="1" onkeydown="if(event.key==='Enter')jumpToQ('quiz')"> 题</span><button class="btn ghost" onclick="jumpToQ('quiz')">跳转</button><button class="btn ghost" onclick="navNext('quiz')">下一题 ▶</button></div>
       <button class="btn" id="quizSubmitBtn" onclick="submitAns()">提交</button>
       <button class="btn ghost" id="quizNextBtn" style="display:none" onclick="nextQ()">下一题</button>
-      <button class="btn ghost" id="quizSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
-      <button class="btn ghost" id="quizExitBtn" onclick="discardExit()">不保存直接退出</button>
+      <button class="btn ghost" id="quizExitBtn" onclick="discardExitClick(this)">退出（不保存）</button>
       <button class="zhanbtn" id="quizZhanBtn" title="点一次变为「确认斩题」，再点一次才斩掉该题" onclick="zhanBtnClick(this)">斩题</button>
       <div class="expl" id="quizExpl" style="display:none"></div>
       <div class="knsrc" id="quizSrc" style="display:none"></div>
@@ -300,6 +315,7 @@ body{padding-bottom:46px}
       <div id="errList" class="errlist"></div>
     </div>
     <div class="card" id="errQuizCard" style="display:none">
+      <button class="qfavstar" id="errFavBtn" title="点亮 / 取消收藏该题" onclick="toggleQFav(this)">☆</button>
       <div class="qtype" id="errType"></div>
       <div class="qpath" id="errPath"></div>
       <div class="stem" id="errStem"></div>
@@ -307,8 +323,7 @@ body{padding-bottom:46px}
       <div class="qnav"><button class="btn ghost" onclick="navPrev('err')">◀ 上一题</button><span class="qjumplab">跳转第 <input type="number" id="errJumpInput" min="1" onkeydown="if(event.key==='Enter')jumpToQ('err')"> 题</span><button class="btn ghost" onclick="jumpToQ('err')">跳转</button><button class="btn ghost" onclick="navNext('err')">下一题 ▶</button></div>
       <button class="btn" id="errSubmitBtn" onclick="submitAns()">提交</button>
       <button class="btn ghost" id="errNextBtn" style="display:none" onclick="nextQ()">下一题</button>
-      <button class="btn ghost" id="errSaveExitBtn" onclick="saveExit()">保存进度并退出</button>
-      <button class="btn ghost" id="errExitBtn" onclick="discardExit()">不保存直接退出</button>
+      <button class="btn ghost" id="errExitBtn" onclick="discardExitClick(this)">退出（不保存）</button>
       <button class="zhanbtn" id="errZhanBtn" title="点一次变为「确认斩题」，再点一次才斩掉该题" onclick="zhanBtnClick(this)">斩题</button>
       <div class="expl" id="errExpl" style="display:none"></div>
       <div class="knsrc" id="errSrc" style="display:none"></div>
@@ -349,6 +364,14 @@ body{padding-bottom:46px}
       <div class="hint" id="zhanInfo"></div>
       <div class="zlist" id="zhanList"></div>
       <button class="btn ghost" onclick="show('quiz')">返回刷题主页</button>
+    </div>
+  </div>
+  <!-- 题目收藏页 -->
+  <div class="view" id="view-fav">
+    <div class="sec-title">题目收藏（全题型通用 · 点题目打开 · 点 × 移除收藏）</div>
+    <div class="card">
+      <div class="hint" id="favInfo"></div>
+      <div id="favList" class="favlist"></div>
     </div>
   </div>
   <!-- 知识点清单页 -->
@@ -398,6 +421,7 @@ function chopQ(qid){
   const q = QUESTIONS.find(x => x.qid === qid);
   if(!q || isChopped(qid)) return false;
   zhanList.push({qid: qid, ts: Date.now()});
+  favDrop(qid);
   saveZhan(); refreshStats(); refreshErrStats(); refreshErrList();
   return true;
 }
@@ -428,7 +452,7 @@ function chopCurrent(){
   chopQ(qid);
   queue = queue.filter(q => q.qid !== qid);
   if(!queue.length || idx >= queue.length){
-    cur = null; clearSess();
+    cur = null; sessionActive = false; clearSess();
     document.getElementById(p+'QuizCard').style.display='none';
     document.getElementById(p+'DoneCard').style.display='block';
     document.getElementById(p+'DoneMsg').textContent = '本轮题目已全部斩掉，本轮结束。';
@@ -519,7 +543,7 @@ function cosine(a, b){
 
 /* ---------- 页面切换 ---------- */
 function show(v){
-  ['quiz','err','exam','chart','search','list','zhan'].forEach(x=>{
+  ['quiz','err','exam','chart','search','list','zhan','fav'].forEach(x=>{
     const vw=document.getElementById('view-'+x), tb=document.getElementById('tab-'+x);
     if(vw) vw.classList.toggle('on', x===v);
     if(tb) tb.classList.toggle('on', x===v);
@@ -528,6 +552,7 @@ function show(v){
   if(v==='quiz'){ refreshStats(); refreshResume(); }
   if(v==='err'){ refreshErrStats(); refreshErrList(); refreshResume(); }
   if(v==='exam') examRefresh();
+  if(v==='fav') refreshFavLists();
   if(v==='list') buildListNav();
 }
 
@@ -609,7 +634,7 @@ function startErrSel(){
 function beginSession(list, prefix){
   list = list.filter(q=>!trialLocked(qCh(q)));
   if(!list.length) return alert(TRIAL_TIP);
-  queue = list; qi = 0; curPrefix = prefix;
+  queue = list; qi = 0; curPrefix = prefix; sessionActive = true;
   localStorage.removeItem(SESS_KEY); refreshResume();
   document.getElementById(prefix+'ModeCard').style.display='none';
   document.getElementById(prefix+'DoneCard').style.display='none';
@@ -640,6 +665,8 @@ function showQ(){
   document.getElementById(p+'NextBtn').style.display='none';
   document.getElementById(p+'Expl').style.display='none';
   document.getElementById(p+'Src').style.display='none';
+  refreshQStar(p);
+  snapshotSession();
 }
 function submitAns(prefix){
   const p = prefix || curPrefix;
@@ -653,6 +680,7 @@ function submitAns(prefix){
   else if(!ok){ if(errRemoved[cur.qid]) delete errRemoved[cur.qid]; delete errMark[cur.qid]; saveErrMaps(); refreshErrList(); refreshErrStats(); }
   answered = true;
   paintAnswered(p, ok);
+  snapshotSession();
 }
 function navPrev(prefix){
   if(qi > 0){ qi--; showQ(); } else { alert('已是本题队列的第一题'); }
@@ -670,6 +698,7 @@ function nextQ(prefix){
   const p = prefix || curPrefix;
   qi++;
   if(qi >= queue.length){
+    sessionActive = false;
     clearSess();
     document.getElementById(p+'QuizCard').style.display='none';
     document.getElementById(p+'DoneCard').style.display='block';
@@ -701,18 +730,31 @@ function refreshResume(){
     } else b.style.display = 'none';
   });
 }
-function saveExit(){
-  localStorage.setItem(SESS_KEY, JSON.stringify({
-    p: curPrefix, qids: queue.map(q=>q.qid), qi: qi,
-    answered: answered, sel: answered ? sel.slice() : []
-  }));
-  refreshResume();
-  backHome();
-  alert('当前进度已保存，可点击「继续上次练习」接着做');
+/* ---------- 心跳型自动保存：进行中的练习每 3 秒自动把进度写入 localStorage，无需手动保存 ---------- */
+let sessionActive = false;
+function snapshotSession(){
+  if(!sessionActive || !queue.length || !curPrefix) return false;
+  const card = document.getElementById(curPrefix + 'QuizCard');
+  if(!card || card.style.display === 'none') return false;
+  try{
+    localStorage.setItem(SESS_KEY, JSON.stringify({
+      p: curPrefix, qids: queue.map(q => q.qid), qi: qi,
+      answered: answered, sel: answered ? sel.slice() : [], ts: Date.now()
+    }));
+  }catch(e){ return false; }
+  return true;
 }
+function heartbeatSave(){
+  if(snapshotSession()) refreshResume();
+}
+setInterval(heartbeatSave, 3000);
+window.addEventListener('pagehide', snapshotSession);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') snapshotSession(); });
+/* 退出（不保存）：原地两步确认防误触——第一次原位变红「确认不保存退出？」，2.5 秒内再点一次才丢弃自动存档并退出 */
+function discardExitClick(btn){ askInline(btn, '确认不保存退出？', discardExit); }
 function discardExit(){
-  const s = loadSess();
-  if(s && s.p === curPrefix) localStorage.removeItem(SESS_KEY);
+  sessionActive = false;
+  localStorage.removeItem(SESS_KEY);
   refreshResume();
   backHome();
 }
@@ -739,7 +781,7 @@ function resumeSession(){
   const qmap = {}; QUESTIONS.forEach(q=>{ qmap[q.qid] = q; });
   const list = s.qids.map(id=>qmap[id]).filter(Boolean).filter(q=>!trialLocked(qCh(q)) && !isChopped(q.qid));
   if(!list.length){ clearSess(); return alert('上次的题目已失效，无法继续'); }
-  curPrefix = s.p;
+  curPrefix = s.p; sessionActive = true;
   queue = list;
   qi = Math.min(s.qi || 0, list.length - 1);
   document.getElementById(curPrefix + 'ModeCard').style.display = 'none';
@@ -1036,6 +1078,103 @@ function renderList(){
   body.innerHTML = '<div class="mdbody">' + mdToHtml(md) + '</div>';
 }
 
+
+/* ---------- 题目收藏（全题通用：基础知识刷题 / 错题重练 / 应试专项；斩题记录界面不参与） ---------- */
+const FAV_KEY = LS + '_fav';
+let favMap = loadMap(FAV_KEY);
+(function migrateExamFav(){
+  try{
+    const old = JSON.parse(localStorage.getItem(LS + '_scanfav')) || {};
+    let ch = false;
+    for(const k in old){ if(!favMap[k]){ favMap[k] = 1; ch = true; } }
+    if(ch) localStorage.setItem(FAV_KEY, JSON.stringify(favMap));
+    localStorage.removeItem(LS + '_scanfav');
+  }catch(e){}
+})();
+function saveFav(){ try{ localStorage.setItem(FAV_KEY, JSON.stringify(favMap)); }catch(e){} }
+function isFav(id){ return !!favMap[id]; }
+function favDrop(id){ if(favMap[id]){ delete favMap[id]; saveFav(); } }
+function toggleFav(id){
+  if(favMap[id]) delete favMap[id]; else favMap[id] = 1;
+  saveFav();
+  if(typeof buildExamSub === 'function') buildExamSub();
+  refreshFavLists();
+  return !!favMap[id];
+}
+function refreshFavLists(){
+  if(document.getElementById('favList')) renderFavList('favList');
+  if(document.getElementById('examFavList')) renderFavList('examFavList');
+}
+function refreshQStar(p){
+  const b = document.getElementById(p + 'FavBtn');
+  if(!b || !cur) return;
+  const on = isFav(cur.qid);
+  b.textContent = on ? '★' : '☆';
+  b.classList.toggle('on', on);
+}
+function toggleQFav(btn){
+  if(!cur) return;
+  const on = toggleFav(cur.qid);
+  if(btn){ btn.textContent = on ? '★' : '☆'; btn.classList.toggle('on', on); }
+}
+function favEntries(){
+  const out = [];
+  QUESTIONS.forEach(q=>{
+    if(!favMap[q.qid]) return;
+    if(typeof isChopped === 'function' && isChopped(q.qid)) return;
+    const tp = q.type==='single' ? '单选' : (q.type==='judge' ? '判断' : '多选');
+    out.push({kind:'quiz', id:q.qid, label:'基础知识·'+tp, stem:q.stem, ch:(typeof qCh === 'function' ? qCh(q) : 0)});
+  });
+  if(typeof EXAM_TYPES !== 'undefined' && typeof EXAM !== 'undefined'){
+    EXAM_TYPES.forEach(t=>{
+      (EXAM[t.key] || []).forEach(q=>{
+        if(!favMap[q.id]) return;
+        out.push({kind:'exam', etype:t.key, id:q.id, label:t.label, stem:q.q, ch:q.ch || 0});
+      });
+    });
+  }
+  return out;
+}
+function renderFavList(containerId){
+  const box = document.getElementById(containerId);
+  if(!box) return;
+  const list = favEntries();
+  const info = document.getElementById('favInfo');
+  if(info) info.textContent = '共收藏 ' + list.length + ' 题（含基础知识单选 / 多选 / 判断' + (typeof EXAM_TYPES !== 'undefined' ? '与应试专项四个题型' : '') + '；已斩题目不在收藏显示）。点题目打开，点 × 移除收藏。';
+  if(!list.length){
+    box.innerHTML = '<div class="hint">暂无收藏题目：在答题卡（基础知识刷题 / 错题重练）右上角' + (typeof EXAM_TYPES !== 'undefined' ? '或应试专项输入框右上角' : '') + '点亮 ☆ 即可收藏。</div>';
+    return;
+  }
+  let html = '';
+  list.forEach(it=>{
+    const stem = it.stem.length > 46 ? it.stem.slice(0, 46) + '…' : it.stem;
+    const act = (it.kind === 'quiz') ? ("favOpenQuiz('" + it.id + "')") : ("favOpenExam('" + it.etype + "','" + it.id + "')");
+    html += '<div class="exam-favitem favitem" onclick="' + act + '">'
+      + '<span class="tp">' + escH(it.label) + '</span>'
+      + '<span class="q">' + escH(stem) + (it.ch ? '<span class="favch">第' + it.ch + '章</span>' : '') + '</span>'
+      + '<span class="rm" title="移除该收藏" onclick="event.stopPropagation();favRemove(\'' + it.id + '\')">×</span></div>';
+  });
+  box.innerHTML = html;
+}
+function favRemove(id){
+  favDrop(id);
+  if(typeof buildExamSub === 'function') buildExamSub();
+  if(typeof examShowQ === 'function' && typeof examQueue !== 'undefined' && examQueue && examQueue[examIdx] && examQueue[examIdx].id === id) examShowQ();
+  if(typeof curPrefix === 'string') refreshQStar(curPrefix);
+  refreshFavLists();
+}
+function favOpenQuiz(qid){
+  const q = QUESTIONS.find(x => x.qid === qid);
+  if(!q || (typeof isChopped === 'function' && isChopped(qid))) return alert('该题已斩或不存在');
+  show('quiz');
+  beginSession([q], 'quiz');
+}
+function favOpenExam(type, id){
+  if(typeof examOpenFav !== 'function') return;
+  show('exam');
+  examOpenFav(type, id);
+}
+
 /* ---------- 应试专项 ---------- */
 const EXAM_TYPES = [
   {key:'mcjs', label:'名词解释', prompt:'请解释名词：'},
@@ -1043,9 +1182,8 @@ const EXAM_TYPES = [
   {key:'ls', label:'论述', prompt:''},
   {key:'xf', label:'社会现象分析', prompt:''}
 ];
-const EXAMP_KEY = LS + '_scanfav';
-let examFav = loadMap(EXAMP_KEY);
-function saveExamFav(){ localStorage.setItem(EXAMP_KEY, JSON.stringify(examFav)); }
+let examFav = favMap;      // 与全站统一收藏共用同一映射（FAV_KEY = LS + '_fav'）
+function saveExamFav(){ saveFav(); }
 let examType = 'mcjs', examChapter = 'all';
 let examQueue = [], examIdx = 0, examAnswered = {}, examMasked = true;
 function examChapterHas(type, c){
@@ -1165,28 +1303,11 @@ function examToggleMask(){ examMasked = !examMasked; applyExamMask(); }
 function examToggleFav(){
   const q = examQueue[examIdx];
   if(!q) return;
-  if(examFav[q.id]) delete examFav[q.id]; else examFav[q.id] = 1;
-  saveExamFav();
+  const on = toggleFav(q.id);
   const fb = document.getElementById('examFavBtn');
-  const fav = !!examFav[q.id];
-  fb.textContent = fav ? '★' : '☆';
-  fb.classList.toggle('on', fav);
-  buildExamSub();
+  if(fb){ fb.textContent = on ? '★' : '☆'; fb.classList.toggle('on', on); }
 }
-function renderExamFavList(){
-  const box = document.getElementById('examFavList');
-  let html = '', n = 0;
-  EXAM_TYPES.forEach(t=>{
-    (EXAM[t.key] || []).filter(q => examFav[q.id]).forEach(q=>{
-      n++;
-      const stem = q.q.length > 36 ? q.q.slice(0, 36) + '…' : q.q;
-      html += '<div class="exam-favitem" onclick="examOpenFav(\'' + t.key + '\',\'' + q.id + '\')"><span class="tp">' + t.label + '</span>'
-        + '<span class="q">' + escH(stem) + '</span>'
-        + '<span class="rm" title="移除该收藏" onclick="event.stopPropagation();examRemoveFav(\'' + q.id + '\')">×</span></div>';
-    });
-  });
-  box.innerHTML = n ? html : '<div class="hint">暂无收藏题目：在答题页输入框右上方点亮 ☆ 即可收藏</div>';
-}
+function renderExamFavList(){ renderFavList('examFavList'); }
 function examOpenFav(type, id){
   examType = type;
   examChapter = 'all';
